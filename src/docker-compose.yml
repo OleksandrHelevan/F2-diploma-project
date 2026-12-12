@@ -1,0 +1,79 @@
+name: bricklayers-diploma
+
+services:
+  user-db:
+    image: postgres:17-alpine
+    container_name: bricklayers-user-db
+    environment:
+      POSTGRES_DB: user_db
+      POSTGRES_USER: user_service
+      POSTGRES_PASSWORD: user_service
+    ports:
+      - "5432:5432"
+    volumes:
+      - user-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user_service -d user_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  keycloak-db:
+    image: postgres:17-alpine
+    container_name: bricklayers-keycloak-db
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: keycloak
+    volumes:
+      - keycloak-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    container_name: bricklayers-keycloak
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak
+      # Fixed public URL so the token "iss" is the same whether Keycloak is reached
+      # from the browser (localhost:8080) or from other containers (keycloak:8080)
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./infra/keycloak/realm-bricklayers.json:/opt/keycloak/data/import/realm-bricklayers.json:ro
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+
+  user-service:
+    build: ./web-api/user-service
+    container_name: bricklayers-user-service
+    environment:
+      DB_URL: jdbc:postgresql://user-db:5432/user_db
+      DB_USERNAME: user_service
+      DB_PASSWORD: user_service
+      KEYCLOAK_ISSUER_URI: http://localhost:8080/realms/bricklayers
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/bricklayers/protocol/openid-connect/certs
+    ports:
+      - "8081:8081"
+    depends_on:
+      user-db:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+
+volumes:
+  user-db-data:
+  keycloak-db-data:

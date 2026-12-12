@@ -1,0 +1,64 @@
+databaseChangeLog:
+  - changeSet:
+      id: 002-move-roles-to-user-roles
+      author: oleksandrHelevan
+      comment: A user can have several roles; users.role becomes the user_roles table
+      changes:
+        - createTable:
+            tableName: user_roles
+            remarks: Roles of a user (copy of Keycloak realm roles)
+            columns:
+              - column:
+                  name: user_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_user_roles_user
+                    references: users(id)
+                    deleteCascade: true
+              - column:
+                  name: role
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: user_roles
+            columnNames: user_id, role
+            constraintName: pk_user_roles
+        - sql:
+            sql: >
+              ALTER TABLE user_roles ADD CONSTRAINT ck_user_roles_role
+              CHECK (role IN ('BUILDER', 'FOREMAN', 'SUPPLIER', 'CUSTOMER', 'SUPERADMIN', 'COMPANY_ADMIN'))
+        - createIndex:
+            tableName: user_roles
+            indexName: idx_user_roles_role
+            columns:
+              - column:
+                  name: role
+        # keep the roles of existing users
+        - sql:
+            sql: INSERT INTO user_roles (user_id, role) SELECT id, role FROM users
+        - dropIndex:
+            tableName: users
+            indexName: idx_users_role
+        # dropping the column also drops ck_users_role
+        - dropColumn:
+            tableName: users
+            columnName: role
+      rollback:
+        - addColumn:
+            tableName: users
+            columns:
+              - column:
+                  name: role
+                  type: VARCHAR(32)
+        - sql:
+            sql: >
+              UPDATE users u SET role = (SELECT min(ur.role) FROM user_roles ur WHERE ur.user_id = u.id);
+              UPDATE users SET role = 'CUSTOMER' WHERE role IS NULL;
+              ALTER TABLE users ALTER COLUMN role SET NOT NULL;
+              ALTER TABLE users ADD CONSTRAINT ck_users_role
+              CHECK (role IN ('BUILDER', 'FOREMAN', 'SUPPLIER', 'CUSTOMER', 'SUPERADMIN', 'COMPANY_ADMIN'));
+              CREATE INDEX idx_users_role ON users (role);
+        - dropTable:
+            tableName: user_roles

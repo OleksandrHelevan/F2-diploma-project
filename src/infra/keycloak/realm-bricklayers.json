@@ -1,0 +1,73 @@
+{
+  "realm": "bricklayers",
+  "enabled": true,
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      { "name": "BUILDER", "description": "Builder" },
+      { "name": "FOREMAN", "description": "Foreman" },
+      { "name": "SUPPLIER", "description": "Supplier" },
+      { "name": "CUSTOMER", "description": "Customer" },
+      { "name": "COMPANY_ADMIN", "description": "Company administrator" },
+      { "name": "SUPERADMIN", "description": "Platform super administrator" }
+    ]
+  },
+  "defaultRole": {
+    "name": "default-roles-bricklayers",
+    "composite": true,
+    "composites": {
+      "realm": ["offline_access", "uma_authorization"]
+    }
+  },
+  "clients": [
+    {
+      "clientId": "bricklayers-frontend",
+      "name": "Bricklayers frontend",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["http://localhost:3000/*", "http://localhost:5173/*"],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    },
+    {
+      "clientId": "user-service",
+      "name": "User service (Keycloak Admin API access)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "user-service-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-user-service",
+      "enabled": true,
+      "serviceAccountClientId": "user-service",
+      "clientRoles": {
+        "realm-management": ["manage-users", "view-users", "query-users"]
+      }
+    },
+    {
+      "username": "superadmin",
+      "email": "superadmin@bricklayers.local",
+      "firstName": "Super",
+      "lastName": "Admin",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        { "type": "password", "value": "superadmin", "temporary": false }
+      ],
+      "realmRoles": ["default-roles-bricklayers", "SUPERADMIN"]
+    }
+  ]
+}

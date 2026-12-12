@@ -1,0 +1,29 @@
+server:
+  port: ${SERVER_PORT:8081}
+
+spring:
+  application:
+    name: user-service
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/user_db}
+    username: ${DB_USERNAME:user_service}
+    password: ${DB_PASSWORD:user_service}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # schema is owned by Liquibase
+
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Must match the "iss" claim of tokens. Tokens are issued for the browser-facing URL
+          # (localhost:8080), so the issuer stays the same inside Docker.
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/bricklayers}
+          # Where to fetch signing keys. Inside Docker this points at the keycloak container.
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/bricklayers/protocol/openid-connect/certs}
