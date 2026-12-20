@@ -20,7 +20,7 @@ export async function callUserService(
   path: string,
   { accessToken, locale, method = "GET", body }: CallOptions,
 ): Promise<Response> {
-  return fetch(new URL(path, env.USER_SERVICE_URL), {
+  return fetch(new URL(path, env.GATEWAY_URL), {
     method,
     headers: {
       Authorization: `Bearer ${accessToken}`,

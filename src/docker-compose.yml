@@ -110,6 +110,39 @@ services:
       timeout: 5s
       retries: 10
 
+  discovery-service:
+    build: ./web-api/discovery-service
+    container_name: bricklayers-discovery-service
+    environment:
+      DISCOVERY_SERVICE_PORT: ${DISCOVERY_SERVICE_PORT}
+      DISCOVERY_SERVICE_HOST: discovery-service
+    ports:
+      - "${DISCOVERY_SERVICE_PORT}:${DISCOVERY_SERVICE_PORT}"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/${DISCOVERY_SERVICE_PORT} && printf \"GET /actuator/health HTTP/1.0\r\n\r\n\" >&3 && grep -q UP <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  api-gateway:
+    build: ./web-api/api-gateway
+    container_name: bricklayers-api-gateway
+    environment:
+      GATEWAY_PORT: ${GATEWAY_PORT}
+      EUREKA_URL: http://discovery-service:${DISCOVERY_SERVICE_PORT}/eureka/
+    ports:
+      - "${GATEWAY_PORT}:${GATEWAY_PORT}"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/${GATEWAY_PORT} && printf \"GET /actuator/health HTTP/1.0\r\n\r\n\" >&3 && grep -q UP <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    depends_on:
+      discovery-service:
+        condition: service_healthy
+
   user-service:
     build: ./web-api/user-service
     container_name: bricklayers-user-service
@@ -125,9 +158,10 @@ services:
       KEYCLOAK_INTERNAL_URL: http://keycloak:${KEYCLOAK_PORT}
       USER_SERVICE_KEYCLOAK_CLIENT_SECRET: ${USER_SERVICE_KEYCLOAK_CLIENT_SECRET}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-    ports:
-      - "${USER_SERVICE_PORT}:${USER_SERVICE_PORT}"
+      EUREKA_URL: http://discovery-service:${DISCOVERY_SERVICE_PORT}/eureka/
     depends_on:
+      discovery-service:
+        condition: service_healthy
       user-db:
         condition: service_healthy
       kafka:
@@ -147,7 +181,7 @@ services:
       KEYCLOAK_ISSUER: http://keycloak:${KEYCLOAK_PORT}/realms/${KEYCLOAK_REALM}
       KEYCLOAK_CLIENT_ID: web-app
       KEYCLOAK_CLIENT_SECRET: ${WEB_APP_KEYCLOAK_CLIENT_SECRET}
-      USER_SERVICE_URL: http://user-service:${USER_SERVICE_PORT}
+      GATEWAY_URL: http://api-gateway:${GATEWAY_PORT}
     ports:
       - "${WEB_APP_PORT}:${WEB_APP_PORT}"
     depends_on:
@@ -155,6 +189,8 @@ services:
         condition: service_healthy
       user-service:
         condition: service_started
+      api-gateway:
+        condition: service_healthy
 
 volumes:
   keycloak-db-data:

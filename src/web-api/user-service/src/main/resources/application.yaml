@@ -46,6 +46,15 @@ spring:
 
 server:
   port: ${USER_SERVICE_PORT}
+  forward-headers-strategy: framework
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL}
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${random.uuid}
 
 keycloak:
   realm: ${KEYCLOAK_REALM}
