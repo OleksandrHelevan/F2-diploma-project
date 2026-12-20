@@ -1,0 +1,50 @@
+databaseChangeLog:
+  - changeSet:
+      id: 003-drop-username-add-locked-last-seen
+      author: oleksandrHelevan
+      changes:
+        - dropColumn:
+            tableName: users
+            columnName: username
+        - addColumn:
+            tableName: users
+            columns:
+              - column:
+                  name: locked
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_seen_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  remarks: Last authenticated request of the user
+        - sql:
+            sql: UPDATE users SET locked = NOT enabled
+        - dropColumn:
+            tableName: users
+            columnName: enabled
+      rollback:
+        - addColumn:
+            tableName: users
+            columns:
+              - column:
+                  name: enabled
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: username
+                  type: VARCHAR(100)
+        - sql:
+            sql: >
+              UPDATE users SET enabled = NOT locked, username = email;
+              ALTER TABLE users ALTER COLUMN username SET NOT NULL;
+              ALTER TABLE users ADD CONSTRAINT uq_users_username UNIQUE (username);
+        - dropColumn:
+            tableName: users
+            columnName: locked
+        - dropColumn:
+            tableName: users
+            columnName: last_seen_at

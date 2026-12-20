@@ -1,79 +1,161 @@
 name: bricklayers-diploma
 
 services:
-  user-db:
-    image: postgres:17-alpine
-    container_name: bricklayers-user-db
+  kafka:
+    image: apache/kafka:4.1.0
+    container_name: bricklayers-kafka
     environment:
-      POSTGRES_DB: user_db
-      POSTGRES_USER: user_service
-      POSTGRES_PASSWORD: user_service
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:${KAFKA_PORT}
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:${KAFKA_PORT}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
     ports:
-      - "5432:5432"
-    volumes:
-      - user-db-data:/var/lib/postgresql/data
+      - "${KAFKA_PORT}:${KAFKA_PORT}"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U user_service -d user_db"]
-      interval: 5s
-      timeout: 5s
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
       retries: 10
+      start_period: 15s
+
+  kafka-ui:
+    image: kafbat/kafka-ui:v1.3.0
+    container_name: bricklayers-kafka-ui
+    environment:
+      KAFKA_CLUSTERS_0_NAME: bricklayers
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      SERVER_PORT: ${KAFKA_UI_PORT}
+    ports:
+      - "${KAFKA_UI_PORT}:${KAFKA_UI_PORT}"
+    depends_on:
+      kafka:
+        condition: service_healthy
 
   keycloak-db:
     image: postgres:17-alpine
     container_name: bricklayers-keycloak-db
     environment:
-      POSTGRES_DB: keycloak
-      POSTGRES_USER: keycloak
-      POSTGRES_PASSWORD: keycloak
+      POSTGRES_DB: ${KEYCLOAK_DB_NAME}
+      POSTGRES_USER: ${KEYCLOAK_DB_USERNAME}
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
     volumes:
       - keycloak-db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      test: ["CMD-SHELL", "pg_isready -U ${KEYCLOAK_DB_USERNAME} -d ${KEYCLOAK_DB_NAME}"]
       interval: 5s
       timeout: 5s
       retries: 10
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.4
+    build: ./infra/keycloak
+    image: bricklayers/keycloak:26.4.7
     container_name: bricklayers-keycloak
     command: start-dev --import-realm
     environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HTTP_PORT: ${KEYCLOAK_PORT}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
       KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
-      KC_DB_USERNAME: keycloak
-      KC_DB_PASSWORD: keycloak
-      # Fixed public URL so the token "iss" is the same whether Keycloak is reached
-      # from the browser (localhost:8080) or from other containers (keycloak:8080)
-      KC_HOSTNAME: http://localhost:8080
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/${KEYCLOAK_DB_NAME}
+      KC_DB_USERNAME: ${KEYCLOAK_DB_USERNAME}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_HOSTNAME: ${KEYCLOAK_URL}
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HEALTH_ENABLED: "true"
+      USER_SERVICE_KEYCLOAK_CLIENT_SECRET: ${USER_SERVICE_KEYCLOAK_CLIENT_SECRET}
+      WEB_APP_KEYCLOAK_CLIENT_SECRET: ${WEB_APP_KEYCLOAK_CLIENT_SECRET}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_KEYCLOAK_EVENTS_TOPIC: keycloak.events
     ports:
-      - "8080:8080"
+      - "${KEYCLOAK_PORT}:${KEYCLOAK_PORT}"
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
     volumes:
       - ./infra/keycloak/realm-bricklayers.json:/opt/keycloak/data/import/realm-bricklayers.json:ro
     depends_on:
       keycloak-db:
         condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  user-db:
+    image: postgres:17-alpine
+    container_name: bricklayers-user-db
+    command: postgres -p ${USER_DB_PORT}
+    environment:
+      PGPORT: ${USER_DB_PORT}
+      POSTGRES_DB: ${USER_DB_NAME}
+      POSTGRES_USER: ${USER_DB_USERNAME}
+      POSTGRES_PASSWORD: ${USER_DB_PASSWORD}
+    ports:
+      - "${USER_DB_PORT}:${USER_DB_PORT}"
+    volumes:
+      - user-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -p ${USER_DB_PORT} -U ${USER_DB_USERNAME} -d ${USER_DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   user-service:
     build: ./web-api/user-service
     container_name: bricklayers-user-service
     environment:
-      DB_URL: jdbc:postgresql://user-db:5432/user_db
-      DB_USERNAME: user_service
-      DB_PASSWORD: user_service
-      KEYCLOAK_ISSUER_URI: http://localhost:8080/realms/bricklayers
-      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/bricklayers/protocol/openid-connect/certs
+      USER_SERVICE_PORT: ${USER_SERVICE_PORT}
+      USER_DB_HOST: user-db
+      USER_DB_PORT: ${USER_DB_PORT}
+      USER_DB_NAME: ${USER_DB_NAME}
+      USER_DB_USERNAME: ${USER_DB_USERNAME}
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD}
+      KEYCLOAK_URL: ${KEYCLOAK_URL}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM}
+      KEYCLOAK_INTERNAL_URL: http://keycloak:${KEYCLOAK_PORT}
+      USER_SERVICE_KEYCLOAK_CLIENT_SECRET: ${USER_SERVICE_KEYCLOAK_CLIENT_SECRET}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     ports:
-      - "8081:8081"
+      - "${USER_SERVICE_PORT}:${USER_SERVICE_PORT}"
     depends_on:
       user-db:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
       keycloak:
         condition: service_started
 
+  web-app:
+    build: ./web-app
+    container_name: bricklayers-web-app
+    environment:
+      NODE_ENV: production
+      PORT: ${WEB_APP_PORT}
+      HOSTNAME: 0.0.0.0
+      BETTER_AUTH_URL: http://localhost:${WEB_APP_PORT}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      KEYCLOAK_ISSUER: http://keycloak:${KEYCLOAK_PORT}/realms/${KEYCLOAK_REALM}
+      KEYCLOAK_CLIENT_ID: web-app
+      KEYCLOAK_CLIENT_SECRET: ${WEB_APP_KEYCLOAK_CLIENT_SECRET}
+      USER_SERVICE_URL: http://user-service:${USER_SERVICE_PORT}
+    ports:
+      - "${WEB_APP_PORT}:${WEB_APP_PORT}"
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      user-service:
+        condition: service_started
+
 volumes:
-  user-db-data:
   keycloak-db-data:
+  user-db-data:

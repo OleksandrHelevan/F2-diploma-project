@@ -44,3 +44,10 @@ yarn-error.log*
 
 # idea files
 .idea
+
+# serwist
+/public/sw.js
+/public/sw.js.map
+/public/swe-worker*
+/public/workbox-*.js
+/public/workbox-*.js.map

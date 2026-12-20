@@ -2,7 +2,6 @@ databaseChangeLog:
   - changeSet:
       id: 002-move-roles-to-user-roles
       author: oleksandrHelevan
-      comment: A user can have several roles; users.role becomes the user_roles table
       changes:
         - createTable:
             tableName: user_roles
@@ -35,13 +34,11 @@ databaseChangeLog:
             columns:
               - column:
                   name: role
-        # keep the roles of existing users
         - sql:
             sql: INSERT INTO user_roles (user_id, role) SELECT id, role FROM users
         - dropIndex:
             tableName: users
             indexName: idx_users_role
-        # dropping the column also drops ck_users_role
         - dropColumn:
             tableName: users
             columnName: role
