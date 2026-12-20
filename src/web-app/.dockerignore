@@ -1,0 +1,15 @@
+node_modules
+.next
+out
+build
+.env
+.env.*
+!.env.example
+tsconfig.tsbuildinfo
+Dockerfile
+.dockerignore
+.git
+public/sw.js
+public/sw.js.map
+public/swe-worker*
+public/workbox-*

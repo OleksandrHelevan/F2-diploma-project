@@ -1,9 +1,11 @@
 package com.bricklayers.userservice.mapper;
 
-import com.bricklayers.userservice.model.User;
-import com.bricklayers.userservice.dto.CreateUserRequest;
+import com.bricklayers.userservice.dto.ProfileReplaceRequest;
 import com.bricklayers.userservice.dto.UpdateUserRequest;
+import com.bricklayers.userservice.dto.UserPatchRequest;
+import com.bricklayers.userservice.dto.UserReplaceRequest;
 import com.bricklayers.userservice.dto.UserResponse;
+import com.bricklayers.userservice.model.User;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -13,7 +15,6 @@ import org.mapstruct.NullValuePropertyMappingStrategy;
 import org.mapstruct.ReportingPolicy;
 
 import java.util.List;
-import java.util.UUID;
 
 /*
   @author   oleksandrHelevan
@@ -22,8 +23,6 @@ import java.util.UUID;
   @version  1.0.0
   @since 12.12.2026
 */
-
-
 @Mapper(componentModel = MappingConstants.ComponentModel.SPRING,
         unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface UserMapper {
@@ -32,19 +31,41 @@ public interface UserMapper {
 
     List<UserResponse> toResponseList(List<User> users);
 
-    @Mapping(target = "id", source = "keycloakId")
-    @Mapping(target = "enabled", constant = "true")
-    @Mapping(target = "createdAt", ignore = true)
-    @Mapping(target = "updatedAt", ignore = true)
-    User toEntity(CreateUserRequest request, UUID keycloakId);
-
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "username", ignore = true)
     @Mapping(target = "email", ignore = true)
     @Mapping(target = "roles", ignore = true)
-    @Mapping(target = "enabled", ignore = true)
+    @Mapping(target = "locked", ignore = true)
+    @Mapping(target = "lastSeenAt", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     void updateEntity(UpdateUserRequest request, @MappingTarget User user);
+
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "email", ignore = true)
+    @Mapping(target = "roles", ignore = true)
+    @Mapping(target = "locked", ignore = true)
+    @Mapping(target = "lastSeenAt", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
+    void patchEntity(UserPatchRequest request, @MappingTarget User user);
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "email", ignore = true)
+    @Mapping(target = "roles", ignore = true)
+    @Mapping(target = "locked", ignore = true)
+    @Mapping(target = "lastSeenAt", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
+    void replaceEntity(UserReplaceRequest request, @MappingTarget User user);
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "email", ignore = true)
+    @Mapping(target = "roles", ignore = true)
+    @Mapping(target = "locked", ignore = true)
+    @Mapping(target = "lastSeenAt", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
+    void replaceProfile(ProfileReplaceRequest request, @MappingTarget User user);
 }

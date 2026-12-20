@@ -32,7 +32,6 @@ import java.util.UUID;
   @version  1.0.0
   @since 12.12.2026 - 11.55
 */
-
 @Entity
 @Table(name = "users")
 @Getter
@@ -46,9 +45,6 @@ public class User {
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
 
-    @Column(name = "username", nullable = false, unique = true, length = 100)
-    private String username;
-
     @Column(name = "email", nullable = false, unique = true, length = 255)
     private String email;
 
@@ -61,11 +57,6 @@ public class User {
     @Column(name = "phone_number", length = 32)
     private String phoneNumber;
 
-    /**
-     * Copy of the user's realm roles in Keycloak, kept for filtering and joins.
-     * Roles are almost always needed (authorization, responses), so they are loaded eagerly;
-     * BatchSize loads the roles of a whole page of users in one query instead of one per user.
-     */
     @Builder.Default
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))
@@ -75,8 +66,11 @@ public class User {
     private Set<Role> roles = new HashSet<>();
 
     @Builder.Default
-    @Column(name = "enabled", nullable = false)
-    private boolean enabled = true;
+    @Column(name = "locked", nullable = false)
+    private boolean locked = false;
+
+    @Column(name = "last_seen_at")
+    private Instant lastSeenAt;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

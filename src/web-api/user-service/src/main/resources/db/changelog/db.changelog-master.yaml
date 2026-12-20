@@ -3,3 +3,9 @@ databaseChangeLog:
       file: db/changelog/changes/001-create-users-table.yaml
   - include:
       file: db/changelog/changes/002-move-roles-to-user-roles.yaml
+  - include:
+      file: db/changelog/changes/003-drop-username-add-locked-last-seen.yaml
+  - include:
+      file: db/changelog/changes/004-create-registrations-and-outbox.yaml
+  - include:
+      file: db/changelog/changes/005-create-companies-and-members.yaml

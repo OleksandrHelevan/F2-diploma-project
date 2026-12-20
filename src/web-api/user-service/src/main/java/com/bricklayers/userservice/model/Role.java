@@ -1,6 +1,5 @@
 package com.bricklayers.userservice.model;
 
-
 /*
   @author   oleksandrHelevan
   @project   Bricklayers

@@ -1,0 +1,58 @@
+export function WallPattern() {
+  return (
+    <svg className="landing-wall" width="100%" height="100%" aria-hidden="true">
+      <defs>
+        <pattern
+          id="bk-wall"
+          width="468"
+          height="156"
+          patternUnits="userSpaceOnUse"
+          x="-40"
+          y="-18"
+        >
+          <rect
+            x="0"
+            y="0"
+            width="220"
+            height="64"
+            rx="3"
+            fill="var(--wall-a)"
+          />
+          <rect
+            x="234"
+            y="0"
+            width="220"
+            height="64"
+            rx="3"
+            fill="var(--wall-b)"
+          />
+          <rect
+            x="-117"
+            y="78"
+            width="220"
+            height="64"
+            rx="3"
+            fill="var(--wall-a)"
+          />
+          <rect
+            x="117"
+            y="78"
+            width="220"
+            height="64"
+            rx="3"
+            fill="var(--wall-b)"
+          />
+          <rect
+            x="351"
+            y="78"
+            width="220"
+            height="64"
+            rx="3"
+            fill="var(--wall-a)"
+          />
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#bk-wall)" />
+    </svg>
+  );
+}

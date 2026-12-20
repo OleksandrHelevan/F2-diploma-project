@@ -1,0 +1,158 @@
+databaseChangeLog:
+  - changeSet:
+      id: 005-add-users-id-email-unique
+      author: oleksandrHelevan
+      changes:
+        - addUniqueConstraint:
+            tableName: users
+            columnNames: id, email
+            constraintName: uk_users_id_email
+      rollback:
+        - dropUniqueConstraint:
+            tableName: users
+            constraintName: uk_users_id_email
+
+  - changeSet:
+      id: 005-create-companies
+      author: oleksandrHelevan
+      changes:
+        - createTable:
+            tableName: companies
+            remarks: Companies; the single COMPANY_ADMIN signs in with the company email
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_companies
+                    nullable: false
+              - column:
+                  name: name
+                  type: VARCHAR(200)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: email
+                  type: VARCHAR(255)
+                  remarks: Login email of the company admin, kept equal to users.email of admin_user_id
+                  constraints:
+                    nullable: false
+              - column:
+                  name: phone_number
+                  type: VARCHAR(32)
+              - column:
+                  name: admin_user_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uk_companies_admin_user_id
+              - column:
+                  name: version
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  defaultValueComputed: now()
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  defaultValueComputed: now()
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: companies
+            baseColumnNames: admin_user_id, email
+            constraintName: fk_companies_admin_user
+            referencedTableName: users
+            referencedColumnNames: id, email
+            onUpdate: CASCADE
+            onDelete: RESTRICT
+        - sql:
+            sql: ALTER TABLE companies ADD CONSTRAINT ck_companies_name_not_blank CHECK (btrim(name) <> '')
+        - sql:
+            sql: CREATE UNIQUE INDEX uk_companies_email ON companies (lower(email))
+      rollback:
+        - dropTable:
+            tableName: companies
+
+  - changeSet:
+      id: 005-create-company-members
+      author: oleksandrHelevan
+      changes:
+        - createTable:
+            tableName: company_members
+            remarks: Company staff (FOREMAN and BUILDER, unlimited); the admin lives in companies.admin_user_id
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_company_members
+                    nullable: false
+              - column:
+                  name: company_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_company_members_company
+                    references: companies(id)
+                    deleteCascade: true
+              - column:
+                  name: user_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_company_members_user
+                    references: users(id)
+                    deleteCascade: true
+              - column:
+                  name: role
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  defaultValueComputed: now()
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  defaultValueComputed: now()
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: company_members
+            columnNames: company_id, user_id
+            constraintName: uk_company_members_company_id_user_id
+        - sql:
+            sql: >
+              ALTER TABLE company_members ADD CONSTRAINT ck_company_members_role
+              CHECK (role IN ('FOREMAN', 'BUILDER'))
+        - createIndex:
+            tableName: company_members
+            indexName: idx_company_members_user_id
+            columns:
+              - column:
+                  name: user_id
+        - createIndex:
+            tableName: company_members
+            indexName: idx_company_members_company_id_role
+            columns:
+              - column:
+                  name: company_id
+              - column:
+                  name: role
+      rollback:
+        - dropTable:
+            tableName: company_members
+
