@@ -14,7 +14,7 @@ export const env = createEnv({
     KEYCLOAK_ISSUER: z.string().url(),
     KEYCLOAK_CLIENT_ID: z.string().default("web-app"),
     KEYCLOAK_CLIENT_SECRET: z.string(),
-    USER_SERVICE_URL: z.string().url(),
+    GATEWAY_URL: z.string().url(),
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
@@ -38,7 +38,7 @@ export const env = createEnv({
     KEYCLOAK_ISSUER: process.env.KEYCLOAK_ISSUER,
     KEYCLOAK_CLIENT_ID: process.env.KEYCLOAK_CLIENT_ID,
     KEYCLOAK_CLIENT_SECRET: process.env.KEYCLOAK_CLIENT_SECRET,
-    USER_SERVICE_URL: process.env.USER_SERVICE_URL,
+    GATEWAY_URL: process.env.GATEWAY_URL,
     NODE_ENV: process.env.NODE_ENV,
     // NEXT_PUBLIC_CLIENTVAR: process.env.NEXT_PUBLIC_CLIENTVAR,
   },
